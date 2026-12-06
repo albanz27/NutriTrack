@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Diario Alimentare',
-        short_name: 'Diario',
+        name: 'NutriTrack',
+        short_name: 'NutriTrack',
         description: 'Registra cosa mangi e controlla calorie e macronutrienti',
         lang: 'it',
         theme_color: '#f2f2f7',
