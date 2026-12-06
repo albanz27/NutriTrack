@@ -1,4 +1,4 @@
-# Diario Alimentare 🥗
+# NutriTrack 🥗
 
 Webapp per registrare cosa mangi ogni giorno e controllare calorie e macronutrienti
 (proteine, carboidrati, grassi). Funziona su PC e telefono e si può installare
