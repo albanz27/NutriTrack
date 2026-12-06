@@ -52,3 +52,8 @@ npm run build     # crea la versione pronta da pubblicare nella cartella dist/
 2. Apri **SQL Editor → New query**, incolla il contenuto di `supabase/schema.sql` e premi **Run**.
 3. In **Project Settings → API** copia *Project URL* e la chiave *publishable* (o *anon*).
 4. Copia `.env.example` in `.env` e incolla i due valori (su Vercel/Netlify vanno nelle variabili d'ambiente).
+
+## Pubblicazione
+
+L'app è pubblicata su Vercel, collegato a questo repository: ogni `git push` sul ramo `main`
+ricostruisce e pubblica automaticamente la nuova versione.
