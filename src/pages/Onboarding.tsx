@@ -87,13 +87,16 @@ export default function Onboarding({ initial, onDone }: { initial?: Profile | nu
         <>
           <h1 className="large-title">Il tuo corpo</h1>
           <p className="subtitle">Servono per stimare il tuo metabolismo, cioè quanta energia consumi.</p>
-          <label className="field">
-            <span>Sesso biologico</span>
-            <div className="segmented">
-              <button className={sex === 'M' ? 'on' : ''} onClick={() => setSex('M')}>Uomo</button>
-              <button className={sex === 'F' ? 'on' : ''} onClick={() => setSex('F')}>Donna</button>
+          {/* Qui usiamo un <div> e non un <label>: su Safari (iPhone) un <label>
+              "inoltra" il tocco al primo pulsante che contiene, quindi toccando
+              "Donna" veniva selezionato di nuovo "Uomo". */}
+          <div className="field">
+            <span id="sesso-label">Sesso biologico</span>
+            <div className="segmented" role="radiogroup" aria-labelledby="sesso-label">
+              <button type="button" role="radio" aria-checked={sex === 'M'} className={sex === 'M' ? 'on' : ''} onClick={() => setSex('M')}>Uomo</button>
+              <button type="button" role="radio" aria-checked={sex === 'F'} className={sex === 'F' ? 'on' : ''} onClick={() => setSex('F')}>Donna</button>
             </div>
-          </label>
+          </div>
           <label className="field">
             <span>Età (anni)</span>
             <input className="input" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="es. 28" />
