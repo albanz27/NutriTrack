@@ -25,6 +25,7 @@
   --radius: 18px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
   --bar-bg: rgba(249, 249, 249, 0.8);
+  --seg-on: #ffffff; /* segmento selezionato nei controlli Uomo/Donna, 7/30 giorni... */
   color-scheme: light dark;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -43,6 +44,9 @@
     --accent: #0a84ff;
     --shadow: none;
     --bar-bg: rgba(22, 22, 24, 0.8);
+    /* In tema scuro il grigio della card era quasi identico allo sfondo del
+       controllo: usiamo un grigio più chiaro, come fa iOS. */
+    --seg-on: #636366;
   }
 }
 
@@ -149,7 +153,7 @@ button.row:active { background: var(--fill); }
 .segmented button {
   flex: 1; border: none; background: none; padding: 7px 4px; border-radius: 8px; font-size: 14px; font-weight: 500;
 }
-.segmented button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.segmented button.on { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); font-weight: 600; }
 
 /* Scelte grandi nel questionario */
 .choice {
