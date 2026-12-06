@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { AuthForm } from '../components/AuthForm'
 import { Sheet, toast } from '../components/ui'
 import { ACTIVITY_INFO, GOAL_INFO, bmi } from '../lib/nutrition'
-import { markAllPending, resetLocal, saveProfile, sync, useStore } from '../lib/store'
+import { resetLocal, saveProfile, signOut, sync, useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import type { Macros } from '../types'
 import Onboarding from './Onboarding'
@@ -100,8 +101,6 @@ function TargetsSheet({ initial, onSave, onClose }: { initial: Macros; onSave: (
 }
 
 function SyncCard({ status, email }: { status: string; email: string | null }) {
-  const [mail, setMail] = useState('')
-  const [pwd, setPwd] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
@@ -109,56 +108,36 @@ function SyncCard({ status, email }: { status: string; email: string | null }) {
     return (
       <div className="card">
         <p style={{ marginTop: 0 }}>☁️ La sincronizzazione non è ancora configurata.</p>
-        <p className="caption" style={{ marginBottom: 0 }}>Per ora i dati sono salvati solo su questo dispositivo. Quando collegherai Supabase potrai vederli anche sugli altri.</p>
+        <p className="caption" style={{ marginBottom: 0 }}>Per ora i dati sono salvati solo su questo dispositivo.</p>
       </div>
     )
   }
 
-  if (email) {
-    const label = { syncing: 'Sincronizzazione in corso...', error: 'Errore, riproverò a breve', idle: 'Tutto sincronizzato ✓', off: '' }[status]
-    return (
-      <div className="card stack">
-        <div><div className="caption">Collegato come</div><b>{email}</b></div>
-        <div className="caption">{label}</div>
-        <div className="hstack">
-          <button className="btn small secondary" onClick={() => void sync()}>Sincronizza ora</button>
-          <button className="btn small danger" onClick={() => void supabase!.auth.signOut()}>Esci</button>
-        </div>
-      </div>
-    )
+  if (!email) {
+    return <AuthForm intro="Accedi con lo stesso account su PC e telefono per avere gli stessi dati ovunque. Ognuno ha il suo account: i dati restano privati." />
   }
 
-  async function go(kind: 'in' | 'up') {
-    setBusy(true)
-    setMsg(null)
-    const creds = { email: mail.trim(), password: pwd }
-    const { data, error } = kind === 'in' ? await supabase!.auth.signInWithPassword(creds) : await supabase!.auth.signUp(creds)
-    setBusy(false)
-    if (error) return setMsg(translate(error.message))
-    if (kind === 'up' && !data.session) return setMsg('Ti ho inviato una email: conferma l\'indirizzo e poi accedi qui.')
-    // Al primo accesso carichiamo nel cloud i dati già presenti su questo dispositivo.
-    markAllPending()
-    void sync()
-    toast('Collegato ✓')
-  }
-
+  const label = { syncing: 'Sincronizzazione in corso...', error: 'Errore, riproverò a breve', idle: 'Tutto sincronizzato ✓', off: '' }[status]
   return (
-    <div className="card">
-      <p className="caption" style={{ marginTop: 0 }}>Accedi con lo stesso account su PC e telefono per avere gli stessi dati ovunque.</p>
-      <label className="field"><span>Email</span><input className="input" style={{ background: 'var(--fill)', boxShadow: 'none' }} type="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} /></label>
-      <label className="field"><span>Password (almeno 6 caratteri)</span><input className="input" style={{ background: 'var(--fill)', boxShadow: 'none' }} type="password" autoComplete="current-password" value={pwd} onChange={(e) => setPwd(e.target.value)} /></label>
-      {msg && <p className="caption" style={{ color: 'var(--danger)' }}>{msg}</p>}
+    <div className="card stack">
+      <div><div className="caption">Collegato come</div><b>{email}</b></div>
+      <div className="caption">{label}</div>
       <div className="hstack">
-        <button className="btn" disabled={busy || !mail || pwd.length < 6} onClick={() => go('in')}>Accedi</button>
-        <button className="btn secondary" disabled={busy || !mail || pwd.length < 6} onClick={() => go('up')}>Crea account</button>
+        <button className="btn small secondary" onClick={() => void sync()}>Sincronizza ora</button>
+        <button
+          className="btn small danger"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            setMsg(null)
+            const ok = await signOut()
+            setBusy(false)
+            if (!ok) setMsg('Non riesco a inviare le ultime modifiche al cloud. Controlla la connessione e riprova: finché non partono non esco, così non perdi nulla.')
+          }}
+        >{busy ? 'Esco...' : 'Esci'}</button>
       </div>
+      {msg && <p className="caption" style={{ color: 'var(--danger)', margin: 0 }}>{msg}</p>}
+      <p className="caption" style={{ margin: 0 }}>Uscendo, i dati vengono tolti da questo dispositivo (restano al sicuro nel tuo account). Utile se il telefono o il PC lo usano anche altre persone.</p>
     </div>
   )
-}
-
-function translate(m: string): string {
-  if (/invalid login/i.test(m)) return 'Email o password sbagliate.'
-  if (/already registered/i.test(m)) return 'Esiste già un account con questa email: usa "Accedi".'
-  if (/not confirmed/i.test(m)) return 'Devi prima confermare l\'email (controlla la posta).'
-  return m
 }

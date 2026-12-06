@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { ACTIVITY_INFO, GOAL_INFO, bmi, computeTargets } from '../lib/nutrition'
-import { saveProfile } from '../lib/store'
+import { AuthForm } from '../components/AuthForm'
+import { saveProfile, useStore } from '../lib/store'
+import { supabase } from '../lib/supabase'
 import type { Activity, Goal, Profile, Sex } from '../types'
 
 // ─────────────────────────────────────────────────────────────
@@ -14,6 +16,8 @@ const STEPS = 5
 
 export default function Onboarding({ initial, onDone }: { initial?: Profile | null; onDone?: () => void }) {
   const [step, setStep] = useState(0)
+  const [showLogin, setShowLogin] = useState(false)
+  const { userEmail, syncStatus } = useStore()
   const [name, setName] = useState(initial?.name ?? '')
   const [sex, setSex] = useState<Sex>(initial?.sex ?? 'M')
   const [age, setAge] = useState(String(initial?.age ?? ''))
@@ -62,6 +66,20 @@ export default function Onboarding({ initial, onDone }: { initial?: Profile | nu
             <b style={{ color: 'var(--carbs)' }}> carboidrati</b> (energia rapida) e
             <b style={{ color: 'var(--fat)' }}> grassi</b> (ormoni e vitamine). Bilanciarli bene conta quanto le calorie.
           </div>
+          {/* Chi ha già un account (es. nuovo telefono) accede e ritrova tutto, senza rifare il questionario. */}
+          {supabase && !initial && (
+            <div style={{ marginTop: 20 }}>
+              {userEmail ? (
+                <p className="caption" style={{ textAlign: 'center' }}>
+                  {syncStatus === 'syncing' ? 'Recupero i tuoi dati...' : `Collegato come ${userEmail}. Non hai ancora un piano salvato: compila il questionario.`}
+                </p>
+              ) : showLogin ? (
+                <AuthForm intro="Accedi con il tuo account: se hai già usato NutriTrack su un altro dispositivo ritrovi profilo e diario." />
+              ) : (
+                <button className="btn secondary" onClick={() => setShowLogin(true)}>Hai già un account? Accedi</button>
+              )}
+            </div>
+          )}
         </>
       )}
 

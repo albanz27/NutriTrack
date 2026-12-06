@@ -23,6 +23,13 @@ type State = {
   lastPull: string | null
   syncStatus: 'off' | 'idle' | 'syncing' | 'error'
   userEmail: string | null
+  /**
+   * A quale account appartengono i dati salvati su questo dispositivo.
+   * null = dati creati senza aver fatto l'accesso.
+   * Serve per i dispositivi condivisi: se accede un'altra persona,
+   * non deve ritrovarsi i dati di chi c'era prima.
+   */
+  ownerId: string | null
 }
 
 const STORAGE_KEY = 'diario-alimentare-v1'
@@ -36,6 +43,7 @@ function load(): State {
     lastPull: null,
     syncStatus: 'off',
     userEmail: null,
+    ownerId: null,
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -141,7 +149,29 @@ function merge<T extends { id: string; updatedAt: string }>(local: T[], remote: 
   return [...map.values()]
 }
 
+// Evitiamo due sincronizzazioni nello stesso momento: se ne arriva una
+// mentre l'altra è in corso, la rifacciamo subito dopo.
+let running: Promise<void> | null = null
+let again = false
 export async function sync(): Promise<void> {
+  if (running) {
+    again = true
+    return running
+  }
+  running = (async () => {
+    do {
+      again = false
+      await syncOnce()
+    } while (again)
+  })()
+  try {
+    await running
+  } finally {
+    running = null
+  }
+}
+
+async function syncOnce(): Promise<void> {
   if (!supabase) return
   const { data: sessionData } = await supabase.auth.getSession()
   const user = sessionData.session?.user
@@ -149,6 +179,26 @@ export async function sync(): Promise<void> {
     setState({ syncStatus: 'off', userEmail: null })
     return
   }
+
+  // ── Di chi sono i dati su questo dispositivo? ──
+  if (state.ownerId && state.ownerId !== user.id) {
+    // Erano di un'altra persona: li togliamo e scarichiamo solo quelli di chi è entrato.
+    wipeData()
+  }
+  if (!state.ownerId) {
+    // Dati creati prima di fare l'accesso (es. il questionario appena compilato):
+    // li assegnamo a questo account e li inviamo al cloud.
+    setState({
+      ownerId: user.id,
+      lastPull: null,
+      pending: {
+        profile: !!state.profile,
+        entries: state.entries.map((e) => e.id),
+        weights: state.weights.map((w) => w.id),
+      },
+    })
+  }
+
   setState({ syncStatus: 'syncing', userEmail: user.email ?? null })
   try {
     // 1) INVIO: mandiamo al cloud ciò che è cambiato qui.
@@ -207,22 +257,43 @@ export async function sync(): Promise<void> {
   }
 }
 
-/** Al primo collegamento segniamo tutto come "da inviare", così i dati locali salgono nel cloud. */
-export function markAllPending() {
+/** Svuota i dati di questo dispositivo (quelli nel cloud restano). */
+function wipeData() {
   setState({
-    pending: {
-      profile: !!state.profile,
-      entries: state.entries.map((e) => e.id),
-      weights: state.weights.map((w) => w.id),
-    },
+    profile: null,
+    entries: [],
+    weights: [],
+    pending: { profile: false, entries: [], weights: [] },
     lastPull: null,
+    ownerId: null,
   })
+}
+
+/**
+ * Esci dall'account: prima inviamo al cloud le ultime modifiche,
+ * poi cancelliamo i dati dal dispositivo, così chi lo usa dopo
+ * parte da zero.
+ */
+export async function signOut(): Promise<boolean> {
+  if (!supabase) return false
+  await sync()
+  const p = state.pending
+  if (p.profile || p.entries.length || p.weights.length) {
+    // Qualcosa non è partito (es. niente internet): non cancelliamo nulla.
+    return false
+  }
+  await supabase.auth.signOut()
+  wipeData()
+  setState({ syncStatus: 'off', userEmail: null })
+  return true
 }
 
 // Sincronizza all'avvio, quando torni sull'app e quando torna la connessione.
 if (supabase) {
   supabase.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void sync()
+    // setTimeout: Supabase sconsiglia di chiamare altre sue funzioni
+    // direttamente dentro questo "ascoltatore", quindi rimandiamo di un istante.
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') setTimeout(() => void sync(), 0)
     if (event === 'SIGNED_OUT') setState({ syncStatus: 'off', userEmail: null })
   })
   window.addEventListener('online', () => void sync())
